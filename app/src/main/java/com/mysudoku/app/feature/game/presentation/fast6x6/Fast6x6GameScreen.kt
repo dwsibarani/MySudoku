@@ -1,5 +1,8 @@
 package com.mysudoku.app.feature.game.presentation.fast6x6
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,11 +53,10 @@ import com.mysudoku.app.feature.game.domain.fast6x6.Fast6x6UnitType
 import com.mysudoku.app.feature.game.domain.fast6x6.SudokuGrid6x6
 import com.mysudoku.app.feature.game.presentation.common.SpecialGameStatus
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeActionBar
+import com.mysudoku.app.feature.game.presentation.common.SpecialModeBannerHost
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeGameOverDialog
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeGameTopBar
-import com.mysudoku.app.feature.game.presentation.common.SpecialModeHintBanner
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeLiveTimer
-import com.mysudoku.app.feature.game.presentation.common.SpecialModeMessageBanner
 import com.mysudoku.app.feature.game.presentation.common.SpecialModePausedBoardOverlay
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeRestartConfirmDialog
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeStatusBar
@@ -207,34 +209,29 @@ fun Fast6x6GameScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        if (isPaused) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = uiState.status == SpecialGameStatus.PAUSED,
+                            enter = fadeIn(animationSpec = tween(160)),
+                            exit = fadeOut(animationSpec = tween(130)),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(boardShape),
+                        ) {
                             SpecialModePausedBoardOverlay(
                                 onResume = onResume,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(boardShape),
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
                 }
 
-                val hintDisplay = uiState.activeHintDisplay
-                when {
-                    hintDisplay != null -> {
-                        SpecialModeHintBanner(
-                            hint = hintDisplay,
-                            onApplyHint = onApplyActiveHint,
-                            onDismiss = onDismissHint,
-                        )
-                    }
-
-                    !uiState.bannerMessage.isNullOrBlank() -> {
-                        SpecialModeMessageBanner(
-                            message = uiState.bannerMessage,
-                            onDismiss = onDismissBannerMessage,
-                        )
-                    }
-                }
+                SpecialModeBannerHost(
+                    activeHint = uiState.activeHintDisplay,
+                    bannerMessage = uiState.bannerMessage,
+                    onApplyHint = onApplyActiveHint,
+                    onDismissHint = onDismissHint,
+                    onDismissMessage = onDismissBannerMessage,
+                )
 
                 SpecialModeActionBar(
                     inputMode = uiState.inputMode,

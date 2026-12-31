@@ -1,5 +1,10 @@
 package com.mysudoku.app.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -11,6 +16,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.mysudoku.app.BuildConfig
 import com.mysudoku.app.core.di.AppContainer
 import com.mysudoku.app.core.model.Difficulty
 import com.mysudoku.app.core.model.GameMode
@@ -42,6 +48,34 @@ fun SudokuNavHost(
         navController = navController,
         startDestination = SudokuDestinations.HOME,
         modifier = modifier,
+        enterTransition = {
+            fadeIn(animationSpec = tween(180)) +
+                slideInHorizontally(
+                    animationSpec = tween(180),
+                    initialOffsetX = { (it * 0.05f).toInt() },
+                )
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(150)) +
+                slideOutHorizontally(
+                    animationSpec = tween(150),
+                    targetOffsetX = { -(it * 0.03f).toInt() },
+                )
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(180)) +
+                slideInHorizontally(
+                    animationSpec = tween(180),
+                    initialOffsetX = { -(it * 0.05f).toInt() },
+                )
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(150)) +
+                slideOutHorizontally(
+                    animationSpec = tween(150),
+                    targetOffsetX = { (it * 0.03f).toInt() },
+                )
+        },
     ) {
         composable(route = SudokuDestinations.HOME) {
             HomeScreen(
@@ -257,6 +291,7 @@ fun SudokuNavHost(
                 onSetHighlightPeersEnabled = settingsViewModel::setHighlightPeersEnabled,
                 onSetHighlightSameNumbersEnabled = settingsViewModel::setHighlightSameNumbersEnabled,
                 onSetDefaultInputMode = settingsViewModel::setDefaultInputMode,
+                appVersion = BuildConfig.VERSION_NAME,
             )
         }
     }

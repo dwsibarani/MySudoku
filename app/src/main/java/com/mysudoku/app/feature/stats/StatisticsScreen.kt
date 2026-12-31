@@ -1,5 +1,11 @@
 package com.mysudoku.app.feature.stats
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,16 +126,25 @@ fun StatisticsScreen(
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ModeFilterRow(
-                    selectedMode = uiState.selectedMode,
-                    onSelectMode = onSelectMode,
-                )
-
-                if (uiState.showsDifficultyFilter) {
-                    DifficultyFilterRow(
-                        selectedDifficulty = uiState.selectedDifficulty,
-                        onSelectDifficulty = onSelectDifficulty,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ModeFilterRow(
+                        selectedMode = uiState.selectedMode,
+                        onSelectMode = onSelectMode,
                     )
+
+                    AnimatedVisibility(
+                        visible = uiState.showsDifficultyFilter,
+                        enter = fadeIn(animationSpec = tween(160)) +
+                            expandVertically(animationSpec = tween(160)),
+                        exit = fadeOut(animationSpec = tween(130)) +
+                            shrinkVertically(animationSpec = tween(130)),
+                    ) {
+                        DifficultyFilterRow(
+                            selectedDifficulty = uiState.selectedDifficulty,
+                            onSelectDifficulty = onSelectDifficulty,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(2.dp))

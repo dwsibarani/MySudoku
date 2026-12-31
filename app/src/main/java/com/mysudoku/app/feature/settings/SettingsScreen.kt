@@ -66,6 +66,7 @@ fun SettingsScreen(
     onSetHighlightSameNumbersEnabled: (Boolean) -> Unit,
     onSetDefaultInputMode: (InputMode) -> Unit,
     modifier: Modifier = Modifier,
+    appVersion: String = "1.0.0",
 ) {
     var showHowToPlaySheet by rememberSaveable { mutableStateOf(false) }
 
@@ -323,6 +324,11 @@ fun SettingsScreen(
                                 text = "Sudoku",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "Version $appVersion",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                             Text(
                                 text = "100% offline • No ads, coins, or tracking",

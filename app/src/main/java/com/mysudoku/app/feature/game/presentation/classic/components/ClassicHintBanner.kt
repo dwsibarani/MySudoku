@@ -1,5 +1,11 @@
 package com.mysudoku.app.feature.game.presentation.classic.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +30,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +52,11 @@ import com.mysudoku.app.feature.game.domain.classic.SmartHint
 import com.mysudoku.app.feature.game.domain.classic.SudokuUnit
 import com.mysudoku.app.feature.game.domain.classic.UnitType
 
+private sealed interface ClassicBannerContent {
+    data class Hint(val hint: SmartHint) : ClassicBannerContent
+    data class Message(val text: String) : ClassicBannerContent
+}
+
 @Composable
 fun ClassicHintBanner(
     activeHint: SmartHint?,
@@ -50,22 +66,43 @@ fun ClassicHintBanner(
     onDismissBanner: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    when {
-        activeHint != null -> {
-            SmartHintCard(
-                hint = activeHint,
-                onApplyHint = onApplyHint,
-                onDismissHint = onDismissHint,
-                modifier = modifier,
-            )
+    val currentContent: ClassicBannerContent? = when {
+        activeHint != null -> ClassicBannerContent.Hint(activeHint)
+        !bannerMessage.isNullOrBlank() -> ClassicBannerContent.Message(bannerMessage)
+        else -> null
+    }
+    var lastNonNullContent by remember { mutableStateOf(currentContent) }
+    SideEffect {
+        if (currentContent != null) {
+            lastNonNullContent = currentContent
         }
+    }
 
-        !bannerMessage.isNullOrBlank() -> {
-            StatusMessageBanner(
-                message = bannerMessage,
-                onDismiss = onDismissBanner,
-                modifier = modifier,
-            )
+    val contentToRender = currentContent ?: lastNonNullContent
+
+    AnimatedVisibility(
+        visible = currentContent != null,
+        enter = fadeIn(animationSpec = tween(180)) + expandVertically(animationSpec = tween(180)),
+        exit = fadeOut(animationSpec = tween(140)) + shrinkVertically(animationSpec = tween(140)),
+        modifier = modifier,
+    ) {
+        when (contentToRender) {
+            is ClassicBannerContent.Hint -> {
+                SmartHintCard(
+                    hint = contentToRender.hint,
+                    onApplyHint = onApplyHint,
+                    onDismissHint = onDismissHint,
+                )
+            }
+
+            is ClassicBannerContent.Message -> {
+                StatusMessageBanner(
+                    message = contentToRender.text,
+                    onDismiss = onDismissBanner,
+                )
+            }
+
+            null -> Unit
         }
     }
 }

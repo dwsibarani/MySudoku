@@ -1,5 +1,7 @@
 package com.mysudoku.app.feature.game.presentation.classic.components
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -71,6 +73,12 @@ private val HintTargetStrokeWidth = 2.5.dp
 private val HintRelatedStrokeWidth = 1.5.dp
 private val SelectedOverlapStrokeWidth = 2.dp
 
+private enum class ClassicBoardVisualState {
+    LOADING,
+    PAUSED,
+    ACTIVE,
+}
+
 @Composable
 fun ClassicSudokuBoard(
     initialBoard: SudokuGrid9x9,
@@ -91,6 +99,14 @@ fun ClassicSudokuBoard(
 ) {
     val boardColors = SudokuThemeTokens.boardColors
     val boardShape = RoundedCornerShape(BoardCornerRadius)
+    val boardVisualState = when (status) {
+        GameStatus.LOADING -> ClassicBoardVisualState.LOADING
+        GameStatus.PAUSED -> ClassicBoardVisualState.PAUSED
+        GameStatus.PLAYING,
+        GameStatus.GAME_OVER,
+        GameStatus.VICTORY,
+        -> ClassicBoardVisualState.ACTIVE
+    }
 
     Surface(
         modifier = modifier
@@ -110,40 +126,44 @@ fun ClassicSudokuBoard(
             color = boardColors.thickGridLine,
         ),
     ) {
-        when (status) {
-            GameStatus.LOADING -> {
-                BoardLoadingOverlay(modifier = Modifier.fillMaxSize())
-            }
+        Crossfade(
+            targetState = boardVisualState,
+            animationSpec = tween(durationMillis = 160),
+            label = "classic_board_state",
+            modifier = Modifier.fillMaxSize(),
+        ) { visualState ->
+            when (visualState) {
+                ClassicBoardVisualState.LOADING -> {
+                    BoardLoadingOverlay(modifier = Modifier.fillMaxSize())
+                }
 
-            GameStatus.PAUSED -> {
-                BoardPausedOverlay(
-                    onResumeClick = onResumeClick,
-                    onRestartClick = onRestartClick,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+                ClassicBoardVisualState.PAUSED -> {
+                    BoardPausedOverlay(
+                        onResumeClick = onResumeClick,
+                        onRestartClick = onRestartClick,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-            GameStatus.PLAYING,
-            GameStatus.GAME_OVER,
-            GameStatus.VICTORY,
-            -> {
-                ClassicBoardCanvas(
-                    initialBoard = initialBoard,
-                    board = board,
-                    notes = notes,
-                    selectedCellIndex = selectedCellIndex,
-                    highlightedDigit = highlightedDigit,
-                    wrongCellIndices = wrongCellIndices,
-                    conflictingCellIndices = conflictingCellIndices,
-                    activeHint = activeHint,
-                    isInteractive = status == GameStatus.PLAYING,
-                    highlightPeersEnabled = highlightPeersEnabled,
-                    highlightSameNumbersEnabled = highlightSameNumbersEnabled,
-                    onCellTap = onCellTap,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(boardShape),
-                )
+                ClassicBoardVisualState.ACTIVE -> {
+                    ClassicBoardCanvas(
+                        initialBoard = initialBoard,
+                        board = board,
+                        notes = notes,
+                        selectedCellIndex = selectedCellIndex,
+                        highlightedDigit = highlightedDigit,
+                        wrongCellIndices = wrongCellIndices,
+                        conflictingCellIndices = conflictingCellIndices,
+                        activeHint = activeHint,
+                        isInteractive = status == GameStatus.PLAYING,
+                        highlightPeersEnabled = highlightPeersEnabled,
+                        highlightSameNumbersEnabled = highlightSameNumbersEnabled,
+                        onCellTap = onCellTap,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(boardShape),
+                    )
+                }
             }
         }
     }
