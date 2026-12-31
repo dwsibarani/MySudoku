@@ -125,6 +125,8 @@ data class SudokuBoardColors(
     val thinGridLine: Color,
     val thickGridLine: Color,
     val hintHighlight: Color,
+    val hintRelatedCell: Color,
+    val hintAccent: Color,
 )
 
 val LightBoardColors = SudokuBoardColors(
@@ -140,6 +142,8 @@ val LightBoardColors = SudokuBoardColors(
     thinGridLine = Color(0xFFD0D7E2),
     thickGridLine = Color(0xFF2C3442),
     hintHighlight = Color(0xFFCCFBF1),
+    hintRelatedCell = Color(0xFFE6FCF7),
+    hintAccent = Color(0xFF0F766E),
 )
 
 val DarkBoardColors = SudokuBoardColors(
@@ -155,6 +159,8 @@ val DarkBoardColors = SudokuBoardColors(
     thinGridLine = Color(0xFF313949),
     thickGridLine = Color(0xFF8D99AE),
     hintHighlight = Color(0xFF0E443E),
+    hintRelatedCell = Color(0xFF142E30),
+    hintAccent = Color(0xFF5EEAD4),
 )
 
 val AmoledBoardColors = SudokuBoardColors(
@@ -170,4 +176,6 @@ val AmoledBoardColors = SudokuBoardColors(
     thinGridLine = Color(0xFF222833),
     thickGridLine = Color(0xFF7A8599),
     hintHighlight = Color(0xFF083A35),
+    hintRelatedCell = Color(0xFF061E1D),
+    hintAccent = Color(0xFF5EEAD4),
 )

@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
 
             SudokuTheme(themeMode = homeUiState.themeMode) {
                 SudokuNavHost(
+                    appContainer = appContainer,
                     homeUiState = homeUiState,
                     onCycleThemeMode = homeViewModel::cycleThemeMode,
                     onSelectThemeMode = homeViewModel::setThemeMode,
