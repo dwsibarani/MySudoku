@@ -13,6 +13,12 @@ import com.mysudoku.app.feature.game.domain.classic.ClassicHumanSolver
 import com.mysudoku.app.feature.game.domain.classic.ClassicPuzzleGenerator
 import com.mysudoku.app.feature.game.domain.classic.ClassicSmartHintEngine
 import com.mysudoku.app.feature.game.domain.classic.FastBitmaskSolver
+import com.mysudoku.app.feature.game.domain.fast6x6.Fast6x6BitmaskSolver
+import com.mysudoku.app.feature.game.domain.fast6x6.Fast6x6PuzzleGenerator
+import com.mysudoku.app.feature.game.domain.fast6x6.Fast6x6SmartHintEngine
+import com.mysudoku.app.feature.game.domain.hexadoku.HexadokuBitmaskSolver
+import com.mysudoku.app.feature.game.domain.hexadoku.HexadokuPuzzleGenerator
+import com.mysudoku.app.feature.game.domain.hexadoku.HexadokuSmartHintEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +36,10 @@ interface AppContainer {
     val appBackgroundEvents: SharedFlow<Unit>
     val classicPuzzleGenerator: ClassicPuzzleGenerator
     val classicSmartHintEngine: ClassicSmartHintEngine
+    val fast6x6PuzzleGenerator: Fast6x6PuzzleGenerator
+    val fast6x6SmartHintEngine: Fast6x6SmartHintEngine
+    val hexadokuPuzzleGenerator: HexadokuPuzzleGenerator
+    val hexadokuSmartHintEngine: HexadokuSmartHintEngine
 
     fun notifyAppBackgrounded()
 }
@@ -54,6 +64,14 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     private val classicHumanSolver: ClassicHumanSolver by lazy {
         ClassicHumanSolver(fastBitmaskSolver)
+    }
+
+    private val fast6x6BitmaskSolver: Fast6x6BitmaskSolver by lazy {
+        Fast6x6BitmaskSolver()
+    }
+
+    private val hexadokuBitmaskSolver: HexadokuBitmaskSolver by lazy {
+        HexadokuBitmaskSolver()
     }
 
     override val themePreferences: ThemePreferences
@@ -96,6 +114,22 @@ class DefaultAppContainer(context: Context) : AppContainer {
             humanSolver = classicHumanSolver,
             fastSolver = fastBitmaskSolver,
         )
+    }
+
+    override val fast6x6PuzzleGenerator: Fast6x6PuzzleGenerator by lazy {
+        Fast6x6PuzzleGenerator(bitmaskSolver = fast6x6BitmaskSolver)
+    }
+
+    override val fast6x6SmartHintEngine: Fast6x6SmartHintEngine by lazy {
+        Fast6x6SmartHintEngine(bitmaskSolver = fast6x6BitmaskSolver)
+    }
+
+    override val hexadokuPuzzleGenerator: HexadokuPuzzleGenerator by lazy {
+        HexadokuPuzzleGenerator(bitmaskSolver = hexadokuBitmaskSolver)
+    }
+
+    override val hexadokuSmartHintEngine: HexadokuSmartHintEngine by lazy {
+        HexadokuSmartHintEngine(bitmaskSolver = hexadokuBitmaskSolver)
     }
 
     override fun notifyAppBackgrounded() {
