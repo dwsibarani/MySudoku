@@ -15,9 +15,12 @@ import com.mysudoku.app.core.di.AppContainer
 import com.mysudoku.app.core.model.Difficulty
 import com.mysudoku.app.core.model.GameMode
 import com.mysudoku.app.core.model.ThemeMode
-import com.mysudoku.app.feature.game.GamePlaceholderScreen
 import com.mysudoku.app.feature.game.presentation.classic.ClassicGameScreen
 import com.mysudoku.app.feature.game.presentation.classic.ClassicGameViewModel
+import com.mysudoku.app.feature.game.presentation.fast6x6.Fast6x6GameScreen
+import com.mysudoku.app.feature.game.presentation.fast6x6.Fast6x6GameViewModel
+import com.mysudoku.app.feature.game.presentation.hexadoku.HexadokuGameScreen
+import com.mysudoku.app.feature.game.presentation.hexadoku.HexadokuGameViewModel
 import com.mysudoku.app.feature.home.HomeScreen
 import com.mysudoku.app.feature.home.HomeUiState
 import com.mysudoku.app.feature.settings.SettingsScreen
@@ -105,48 +108,117 @@ fun SudokuNavHost(
             val isContinuingSession = args?.getBoolean(SudokuDestinations.ARG_CONTINUE_SESSION)
                 ?: false
 
-            if (mode == GameMode.CLASSIC_9X9) {
-                val gameViewModel: ClassicGameViewModel = viewModel(
-                    factory = ClassicGameViewModel.provideFactory(
-                        initialDifficulty = difficulty ?: Difficulty.MEDIUM,
-                        puzzleGenerator = appContainer.classicPuzzleGenerator,
-                        smartHintEngine = appContainer.classicSmartHintEngine,
-                        continueSession = isContinuingSession,
-                        sessionRepository = appContainer.gameSessionRepository,
-                        gameplayPreferencesStore = appContainer.gameplayPreferencesStore,
-                        appBackgroundEvents = appContainer.appBackgroundEvents,
-                    ),
-                )
-                val gameUiState by gameViewModel.uiState.collectAsState()
+            when (mode) {
+                GameMode.CLASSIC_9X9 -> {
+                    val gameViewModel: ClassicGameViewModel = viewModel(
+                        factory = ClassicGameViewModel.provideFactory(
+                            initialDifficulty = difficulty ?: Difficulty.MEDIUM,
+                            puzzleGenerator = appContainer.classicPuzzleGenerator,
+                            smartHintEngine = appContainer.classicSmartHintEngine,
+                            continueSession = isContinuingSession,
+                            sessionRepository = appContainer.gameSessionRepository,
+                            gameplayPreferencesStore = appContainer.gameplayPreferencesStore,
+                            appBackgroundEvents = appContainer.appBackgroundEvents,
+                        ),
+                    )
+                    val gameUiState by gameViewModel.uiState.collectAsState()
 
-                ClassicGameScreen(
-                    uiState = gameUiState,
-                    themeMode = homeUiState.themeMode,
-                    onBackClick = { navController.popBackStack() },
-                    onCycleThemeMode = onCycleThemeMode,
-                    onTogglePause = gameViewModel::togglePause,
-                    onResumeClick = gameViewModel::resumeGame,
-                    onRestartConfirmed = gameViewModel::restartGame,
-                    onStartNewGame = gameViewModel::startNewGame,
-                    onCellTap = gameViewModel::onCellSelected,
-                    onDigitClick = gameViewModel::onDigitPressed,
-                    onSetInputMode = gameViewModel::setInputMode,
-                    onUndoClick = gameViewModel::onUndoPressed,
-                    onEraseClick = gameViewModel::onErasePressed,
-                    onTogglePencilMode = gameViewModel::togglePencilMode,
-                    onFastPencilClick = gameViewModel::onFastPencilPressed,
-                    onSmartHintClick = gameViewModel::onRequestSmartHint,
-                    onApplyHint = gameViewModel::onApplyActiveHint,
-                    onDismissHint = gameViewModel::onDismissHint,
-                    onDismissBanner = gameViewModel::onDismissBannerMessage,
-                )
-            } else {
-                GamePlaceholderScreen(
-                    mode = mode,
-                    difficulty = difficulty,
-                    isContinuingSession = isContinuingSession,
-                    onNavigateBack = { navController.popBackStack() },
-                )
+                    ClassicGameScreen(
+                        uiState = gameUiState,
+                        themeMode = homeUiState.themeMode,
+                        onBackClick = { navController.popBackStack() },
+                        onCycleThemeMode = onCycleThemeMode,
+                        onTogglePause = gameViewModel::togglePause,
+                        onResumeClick = gameViewModel::resumeGame,
+                        onRestartConfirmed = gameViewModel::restartGame,
+                        onStartNewGame = gameViewModel::startNewGame,
+                        onCellTap = gameViewModel::onCellSelected,
+                        onDigitClick = gameViewModel::onDigitPressed,
+                        onSetInputMode = gameViewModel::setInputMode,
+                        onUndoClick = gameViewModel::onUndoPressed,
+                        onEraseClick = gameViewModel::onErasePressed,
+                        onTogglePencilMode = gameViewModel::togglePencilMode,
+                        onFastPencilClick = gameViewModel::onFastPencilPressed,
+                        onSmartHintClick = gameViewModel::onRequestSmartHint,
+                        onApplyHint = gameViewModel::onApplyActiveHint,
+                        onDismissHint = gameViewModel::onDismissHint,
+                        onDismissBanner = gameViewModel::onDismissBannerMessage,
+                    )
+                }
+
+                GameMode.FAST_6X6 -> {
+                    val fast6x6ViewModel: Fast6x6GameViewModel = viewModel(
+                        factory = Fast6x6GameViewModel.provideFactory(
+                            isContinuingSession = isContinuingSession,
+                            puzzleGenerator = appContainer.fast6x6PuzzleGenerator,
+                            smartHintEngine = appContainer.fast6x6SmartHintEngine,
+                            sessionRepository = appContainer.gameSessionRepository,
+                            gameplayPreferencesStore = appContainer.gameplayPreferencesStore,
+                            appBackgroundEvents = appContainer.appBackgroundEvents,
+                        ),
+                    )
+                    val uiState by fast6x6ViewModel.uiState.collectAsState()
+
+                    Fast6x6GameScreen(
+                        uiState = uiState,
+                        elapsedSecondsFlow = fast6x6ViewModel.elapsedSeconds,
+                        themeMode = homeUiState.themeMode,
+                        onNavigateBack = { navController.popBackStack() },
+                        onCycleThemeMode = onCycleThemeMode,
+                        onTogglePause = fast6x6ViewModel::togglePause,
+                        onResume = fast6x6ViewModel::resumeGame,
+                        onRestartGame = fast6x6ViewModel::restartGame,
+                        onStartNewGame = fast6x6ViewModel::startNewGame,
+                        onCellSelected = fast6x6ViewModel::onCellSelected,
+                        onDigitPressed = fast6x6ViewModel::onDigitPressed,
+                        onToggleInputMode = fast6x6ViewModel::toggleInputMode,
+                        onUndo = fast6x6ViewModel::onUndoPressed,
+                        onErase = fast6x6ViewModel::onErasePressed,
+                        onTogglePencil = fast6x6ViewModel::togglePencilMode,
+                        onFastPencil = fast6x6ViewModel::onFastPencilPressed,
+                        onRequestSmartHint = fast6x6ViewModel::onRequestSmartHint,
+                        onApplyActiveHint = fast6x6ViewModel::onApplyActiveHint,
+                        onDismissHint = fast6x6ViewModel::onDismissHint,
+                        onDismissBannerMessage = fast6x6ViewModel::onDismissBannerMessage,
+                    )
+                }
+
+                GameMode.HEXADOKU_16X16 -> {
+                    val hexadokuViewModel: HexadokuGameViewModel = viewModel(
+                        factory = HexadokuGameViewModel.provideFactory(
+                            isContinuingSession = isContinuingSession,
+                            puzzleGenerator = appContainer.hexadokuPuzzleGenerator,
+                            smartHintEngine = appContainer.hexadokuSmartHintEngine,
+                            sessionRepository = appContainer.gameSessionRepository,
+                            gameplayPreferencesStore = appContainer.gameplayPreferencesStore,
+                            appBackgroundEvents = appContainer.appBackgroundEvents,
+                        ),
+                    )
+                    val uiState by hexadokuViewModel.uiState.collectAsState()
+
+                    HexadokuGameScreen(
+                        uiState = uiState,
+                        elapsedSecondsFlow = hexadokuViewModel.elapsedSeconds,
+                        themeMode = homeUiState.themeMode,
+                        onNavigateBack = { navController.popBackStack() },
+                        onCycleThemeMode = onCycleThemeMode,
+                        onTogglePause = hexadokuViewModel::togglePause,
+                        onResume = hexadokuViewModel::resumeGame,
+                        onRestartGame = hexadokuViewModel::restartGame,
+                        onStartNewGame = hexadokuViewModel::startNewGame,
+                        onCellSelected = hexadokuViewModel::onCellSelected,
+                        onSymbolPressed = hexadokuViewModel::onSymbolPressed,
+                        onToggleInputMode = hexadokuViewModel::toggleInputMode,
+                        onUndo = hexadokuViewModel::onUndoPressed,
+                        onErase = hexadokuViewModel::onErasePressed,
+                        onTogglePencil = hexadokuViewModel::togglePencilMode,
+                        onFastPencil = hexadokuViewModel::onFastPencilPressed,
+                        onRequestSmartHint = hexadokuViewModel::onRequestSmartHint,
+                        onApplyActiveHint = hexadokuViewModel::onApplyActiveHint,
+                        onDismissHint = hexadokuViewModel::onDismissHint,
+                        onDismissBannerMessage = hexadokuViewModel::onDismissBannerMessage,
+                    )
+                }
             }
         }
 
