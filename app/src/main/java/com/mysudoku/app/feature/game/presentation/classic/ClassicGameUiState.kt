@@ -6,10 +6,7 @@ import com.mysudoku.app.feature.game.domain.classic.ClassicGeometry
 import com.mysudoku.app.feature.game.domain.classic.SmartHint
 import com.mysudoku.app.feature.game.domain.classic.SudokuGrid9x9
 
-enum class InputMode {
-    CELL_FIRST,
-    NUMBER_FIRST,
-}
+typealias InputMode = com.mysudoku.app.core.model.InputMode
 
 enum class GameStatus {
     LOADING,
@@ -54,6 +51,9 @@ data class ClassicGameUiState(
     val conflictingCellIndices: Set<Int> = emptySet(),
     val remainingDigitCounts: List<Int> = FULL_REMAINING_COUNTS,
     val progressPercent: Int = 0,
+    val highlightPeersEnabled: Boolean = true,
+    val highlightSameNumbersEnabled: Boolean = true,
+    val hapticFeedbackEnabled: Boolean = true,
 ) {
     val isPlaying: Boolean
         get() = status == GameStatus.PLAYING

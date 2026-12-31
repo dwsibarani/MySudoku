@@ -20,14 +20,17 @@ import com.mysudoku.app.feature.game.presentation.classic.ClassicGameScreen
 import com.mysudoku.app.feature.game.presentation.classic.ClassicGameViewModel
 import com.mysudoku.app.feature.home.HomeScreen
 import com.mysudoku.app.feature.home.HomeUiState
-import com.mysudoku.app.feature.settings.SettingsPlaceholderScreen
-import com.mysudoku.app.feature.stats.StatisticsPlaceholderScreen
+import com.mysudoku.app.feature.settings.SettingsScreen
+import com.mysudoku.app.feature.settings.SettingsViewModel
+import com.mysudoku.app.feature.stats.StatisticsScreen
+import com.mysudoku.app.feature.stats.StatisticsViewModel
 
 @Composable
 fun SudokuNavHost(
     appContainer: AppContainer,
     homeUiState: HomeUiState,
     onCycleThemeMode: () -> Unit,
+    @Suppress("UNUSED_PARAMETER")
     onSelectThemeMode: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
@@ -108,6 +111,10 @@ fun SudokuNavHost(
                         initialDifficulty = difficulty ?: Difficulty.MEDIUM,
                         puzzleGenerator = appContainer.classicPuzzleGenerator,
                         smartHintEngine = appContainer.classicSmartHintEngine,
+                        continueSession = isContinuingSession,
+                        sessionRepository = appContainer.gameSessionRepository,
+                        gameplayPreferencesStore = appContainer.gameplayPreferencesStore,
+                        appBackgroundEvents = appContainer.appBackgroundEvents,
                     ),
                 )
                 val gameUiState by gameViewModel.uiState.collectAsState()
@@ -144,16 +151,40 @@ fun SudokuNavHost(
         }
 
         composable(route = SudokuDestinations.STATISTICS) {
-            StatisticsPlaceholderScreen(
-                onNavigateBack = { navController.popBackStack() },
+            val statsViewModel: StatisticsViewModel = viewModel(
+                factory = StatisticsViewModel.provideFactory(
+                    gameHistoryDao = appContainer.gameHistoryDao,
+                ),
+            )
+            val statsUiState by statsViewModel.uiState.collectAsState()
+
+            StatisticsScreen(
+                uiState = statsUiState,
+                onBackClick = { navController.popBackStack() },
+                onSelectMode = statsViewModel::selectMode,
+                onSelectDifficulty = statsViewModel::selectDifficulty,
+                onConfirmResetStatistics = statsViewModel::resetStatistics,
             )
         }
 
         composable(route = SudokuDestinations.SETTINGS) {
-            SettingsPlaceholderScreen(
-                currentThemeMode = homeUiState.themeMode,
-                onSelectThemeMode = onSelectThemeMode,
-                onNavigateBack = { navController.popBackStack() },
+            val settingsViewModel: SettingsViewModel = viewModel(
+                factory = SettingsViewModel.provideFactory(
+                    themePreferences = appContainer.themePreferences,
+                    gameplayPreferencesStore = appContainer.gameplayPreferencesStore,
+                ),
+            )
+            val settingsUiState by settingsViewModel.uiState.collectAsState()
+
+            SettingsScreen(
+                uiState = settingsUiState,
+                onBackClick = { navController.popBackStack() },
+                onSelectThemeMode = settingsViewModel::setThemeMode,
+                onSetHapticFeedbackEnabled = settingsViewModel::setHapticFeedbackEnabled,
+                onSetAutoCleanNotesEnabled = settingsViewModel::setAutoCleanNotesEnabled,
+                onSetHighlightPeersEnabled = settingsViewModel::setHighlightPeersEnabled,
+                onSetHighlightSameNumbersEnabled = settingsViewModel::setHighlightSameNumbersEnabled,
+                onSetDefaultInputMode = settingsViewModel::setDefaultInputMode,
             )
         }
     }

@@ -14,12 +14,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.mysudoku.app.core.model.Difficulty
@@ -43,6 +49,7 @@ import com.mysudoku.app.feature.game.presentation.classic.components.ClassicNumb
 import com.mysudoku.app.feature.game.presentation.classic.components.ClassicRestartConfirmDialog
 import com.mysudoku.app.feature.game.presentation.classic.components.ClassicSudokuBoard
 import com.mysudoku.app.feature.game.presentation.classic.components.ClassicVictoryDialog
+import com.mysudoku.app.feature.help.HowToPlayBottomSheet
 
 @Composable
 fun ClassicGameScreen(
@@ -69,6 +76,25 @@ fun ClassicGameScreen(
 ) {
     var showRestartConfirmDialog by rememberSaveable { mutableStateOf(false) }
     var showNewGameDifficultyDialog by rememberSaveable { mutableStateOf(false) }
+    var showHowToPlaySheet by rememberSaveable { mutableStateOf(false) }
+
+    val hapticFeedback = LocalHapticFeedback.current
+    val isInspectionMode = LocalInspectionMode.current
+    val canPerformHaptic = uiState.hapticFeedbackEnabled && !isInspectionMode
+
+    var previousMistakes by remember { mutableIntStateOf(uiState.mistakes) }
+    var previousStatus by remember { mutableStateOf(uiState.status) }
+
+    LaunchedEffect(uiState.mistakes, uiState.status) {
+        if (canPerformHaptic &&
+            previousStatus == GameStatus.PLAYING &&
+            uiState.mistakes > previousMistakes
+        ) {
+            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+        previousMistakes = uiState.mistakes
+        previousStatus = uiState.status
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -84,6 +110,7 @@ fun ClassicGameScreen(
                         showRestartConfirmDialog = true
                     }
                 },
+                onHelpClick = { showHowToPlaySheet = true },
             )
         },
     ) { innerPadding ->
@@ -120,9 +147,16 @@ fun ClassicGameScreen(
                     conflictingCellIndices = uiState.conflictingCellIndices,
                     activeHint = uiState.activeHint,
                     status = uiState.status,
-                    onCellTap = onCellTap,
+                    onCellTap = { index ->
+                        if (canPerformHaptic && uiState.isPlaying) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onCellTap(index)
+                    },
                     onResumeClick = onResumeClick,
                     onRestartClick = { showRestartConfirmDialog = true },
+                    highlightPeersEnabled = uiState.highlightPeersEnabled,
+                    highlightSameNumbersEnabled = uiState.highlightSameNumbersEnabled,
                 )
 
                 ClassicHintBanner(
@@ -153,7 +187,12 @@ fun ClassicGameScreen(
                     lockedDigit = uiState.lockedDigit,
                     isPencilMode = uiState.isPencilMode,
                     enabled = uiState.isPlaying,
-                    onDigitClick = onDigitClick,
+                    onDigitClick = { digit ->
+                        if (canPerformHaptic && uiState.isPlaying) {
+                            hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onDigitClick(digit)
+                    },
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -179,6 +218,12 @@ fun ClassicGameScreen(
                 onStartNewGame(selectedDifficulty)
             },
             onDismiss = { showNewGameDifficultyDialog = false },
+        )
+    }
+
+    if (showHowToPlaySheet) {
+        HowToPlayBottomSheet(
+            onDismiss = { showHowToPlaySheet = false },
         )
     }
 

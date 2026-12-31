@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.Pause
@@ -43,6 +44,7 @@ fun ClassicGameTopBar(
     onCycleThemeMode: () -> Unit,
     onRestartClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onHelpClick: () -> Unit = {},
 ) {
     TopAppBar(
         modifier = modifier,
@@ -64,6 +66,12 @@ fun ClassicGameTopBar(
             }
         },
         actions = {
+            IconButton(onClick = onHelpClick) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = "How to Play",
+                )
+            }
             IconButton(onClick = onRestartClick) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,

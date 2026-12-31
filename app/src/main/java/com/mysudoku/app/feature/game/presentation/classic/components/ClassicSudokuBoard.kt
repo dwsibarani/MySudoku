@@ -86,6 +86,8 @@ fun ClassicSudokuBoard(
     onResumeClick: () -> Unit,
     onRestartClick: () -> Unit,
     modifier: Modifier = Modifier,
+    highlightPeersEnabled: Boolean = true,
+    highlightSameNumbersEnabled: Boolean = true,
 ) {
     val boardColors = SudokuThemeTokens.boardColors
     val boardShape = RoundedCornerShape(BoardCornerRadius)
@@ -135,6 +137,8 @@ fun ClassicSudokuBoard(
                     conflictingCellIndices = conflictingCellIndices,
                     activeHint = activeHint,
                     isInteractive = status == GameStatus.PLAYING,
+                    highlightPeersEnabled = highlightPeersEnabled,
+                    highlightSameNumbersEnabled = highlightSameNumbersEnabled,
                     onCellTap = onCellTap,
                     modifier = Modifier
                         .fillMaxSize()
@@ -156,6 +160,8 @@ private fun ClassicBoardCanvas(
     conflictingCellIndices: Set<Int>,
     activeHint: SmartHint?,
     isInteractive: Boolean,
+    highlightPeersEnabled: Boolean,
+    highlightSameNumbersEnabled: Boolean,
     onCellTap: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -284,6 +290,12 @@ private fun ClassicBoardCanvas(
                 ?.takeIf { it in 0 until ClassicGeometry.CELL_COUNT }
                 ?.let { ClassicGeometry.boxOf[it] }
 
+            val effectiveHighlightedDigit = if (highlightSameNumbersEnabled) {
+                highlightedDigit
+            } else {
+                null
+            }
+
             var selectedNeedsFocusRing = false
 
             // 2. Cell background highlights (ordered by visual priority)
@@ -293,14 +305,16 @@ private fun ClassicBoardCanvas(
                 val box = ClassicGeometry.boxOf[index]
 
                 val isSelected = selectedCellIndex == index
-                val isSelectedPeer = selectedRow != null &&
+                val isSelectedPeer = highlightPeersEnabled &&
+                    selectedRow != null &&
                     !isSelected &&
                     (row == selectedRow || col == selectedCol || box == selectedBox)
                 val isHintTarget = hintVisualData != null && hintVisualData.targetIndex == index
                 val isHintRelated = hintVisualData != null &&
                     !isHintTarget &&
                     (index in hintVisualData.relatedCells || index in hintVisualData.relatedUnitCells)
-                val isSameNumber = highlightedDigit != null && board[index] == highlightedDigit
+                val isSameNumber = effectiveHighlightedDigit != null &&
+                    board[index] == effectiveHighlightedDigit
                 val isError = index in wrongCellIndices || index in conflictingCellIndices
 
                 val cellFill = when {
@@ -472,7 +486,8 @@ private fun ClassicBoardCanvas(
                             val subRow = (candidate - 1) / ClassicGeometry.BOX_SIZE
                             val subCol = (candidate - 1) % ClassicGeometry.BOX_SIZE
                             val isEliminated = eliminatedDigits?.contains(candidate) == true
-                            val isHighlighted = candidate == highlightedDigit
+                            val isHighlighted = effectiveHighlightedDigit != null &&
+                                candidate == effectiveHighlightedDigit
 
                             val layout = if (isEliminated || isHighlighted) {
                                 glyphCache.noteBoldDigits[candidate - 1]

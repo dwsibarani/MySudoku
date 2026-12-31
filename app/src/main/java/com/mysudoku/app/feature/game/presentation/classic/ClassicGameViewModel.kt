@@ -3,10 +3,17 @@ package com.mysudoku.app.feature.game.presentation.classic
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.mysudoku.app.core.database.GameSessionRepository
+import com.mysudoku.app.core.database.entity.GameHistoryEntity
 import com.mysudoku.app.core.model.Difficulty
+import com.mysudoku.app.core.model.GameMode
+import com.mysudoku.app.core.preferences.GameplayPreferences
+import com.mysudoku.app.core.preferences.GameplayPreferencesStore
 import com.mysudoku.app.feature.game.domain.classic.ClassicGeometry
 import com.mysudoku.app.feature.game.domain.classic.ClassicPuzzleGenerator
+import com.mysudoku.app.feature.game.domain.classic.ClassicSessionSerializer
 import com.mysudoku.app.feature.game.domain.classic.ClassicSmartHintEngine
+import com.mysudoku.app.feature.game.domain.classic.ClassicUndoEntry
 import com.mysudoku.app.feature.game.domain.classic.GeneratedClassicPuzzle
 import com.mysudoku.app.feature.game.domain.classic.HintActionType
 import com.mysudoku.app.feature.game.domain.classic.SmartHintResult
@@ -15,19 +22,27 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ClassicGameViewModel internal constructor(
-    initialDifficulty: Difficulty,
+    private val initialDifficulty: Difficulty,
     private val puzzleProvider: (Difficulty) -> GeneratedClassicPuzzle,
     private val smartHintEngine: ClassicSmartHintEngine,
     private val computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val continueSession: Boolean = false,
+    private val sessionRepository: GameSessionRepository? = null,
+    private val gameplayPreferencesStore: GameplayPreferencesStore? = null,
+    private val appBackgroundEvents: Flow<Unit> = emptyFlow(),
+    private val clockMillisProvider: () -> Long = { System.currentTimeMillis() },
 ) : ViewModel() {
 
     constructor(
@@ -35,11 +50,19 @@ class ClassicGameViewModel internal constructor(
         puzzleGenerator: ClassicPuzzleGenerator,
         smartHintEngine: ClassicSmartHintEngine,
         computeDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        continueSession: Boolean = false,
+        sessionRepository: GameSessionRepository? = null,
+        gameplayPreferencesStore: GameplayPreferencesStore? = null,
+        appBackgroundEvents: Flow<Unit> = emptyFlow(),
     ) : this(
         initialDifficulty = initialDifficulty,
         puzzleProvider = { difficulty -> puzzleGenerator.generate(difficulty) },
         smartHintEngine = smartHintEngine,
         computeDispatcher = computeDispatcher,
+        continueSession = continueSession,
+        sessionRepository = sessionRepository,
+        gameplayPreferencesStore = gameplayPreferencesStore,
+        appBackgroundEvents = appBackgroundEvents,
     )
 
     private val _uiState = MutableStateFlow(
@@ -55,8 +78,35 @@ class ClassicGameViewModel internal constructor(
     private var hintJob: Job? = null
     private var timerJob: Job? = null
 
+    private var currentPreferences: GameplayPreferences = GameplayPreferences()
+    private var autoCleanNotesEnabled: Boolean = true
+    private var defaultInputMode: InputMode = InputMode.CELL_FIRST
+    private var hasRecordedOutcomeForCurrentGame: Boolean = false
+
     init {
-        startNewGame(initialDifficulty)
+        if (gameplayPreferencesStore != null) {
+            viewModelScope.launch {
+                gameplayPreferencesStore.gameplayPreferences.collect { prefs ->
+                    applyPreferences(prefs)
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            appBackgroundEvents.collect {
+                when (_uiState.value.status) {
+                    GameStatus.PLAYING -> pauseGame()
+                    GameStatus.PAUSED -> persistCurrentSessionIfActive()
+                    else -> Unit
+                }
+            }
+        }
+
+        if (continueSession && sessionRepository != null) {
+            restoreOrStartSession()
+        } else {
+            startNewGame(initialDifficulty)
+        }
     }
 
     fun startNewGame(difficulty: Difficulty = _uiState.value.difficulty) {
@@ -64,38 +114,125 @@ class ClassicGameViewModel internal constructor(
         cancelHintComputation()
         stopTimer()
         undoStack.clear()
+        hasRecordedOutcomeForCurrentGame = false
 
         _uiState.value = ClassicGameUiState(
             difficulty = difficulty,
             status = GameStatus.LOADING,
+            highlightPeersEnabled = currentPreferences.highlightPeersEnabled,
+            highlightSameNumbersEnabled = currentPreferences.highlightSameNumbersEnabled,
+            hapticFeedbackEnabled = currentPreferences.hapticFeedbackEnabled,
         )
 
         generationJob = viewModelScope.launch {
-            val generated = withContext(computeDispatcher) {
-                puzzleProvider(difficulty)
-            }
-            val initialBoard = generated.puzzle
-            val solution = generated.solution
-            val derived = computeDerivedMetrics(
-                initialBoard = initialBoard,
-                board = initialBoard,
-                solution = solution,
-            )
-
-            _uiState.value = ClassicGameUiState(
-                difficulty = difficulty,
-                status = GameStatus.PLAYING,
-                initialBoard = initialBoard,
-                board = initialBoard,
-                solution = solution,
-                notes = ClassicGameUiState.EMPTY_NOTES,
-                wrongCellIndices = derived.wrongCellIndices,
-                conflictingCellIndices = derived.conflictingCellIndices,
-                remainingDigitCounts = derived.remainingDigitCounts,
-                progressPercent = derived.progressPercent,
-            )
-            startTimer()
+            loadGeneratedPuzzle(difficulty)
         }
+    }
+
+    private fun restoreOrStartSession() {
+        generationJob?.cancel()
+        cancelHintComputation()
+        stopTimer()
+        undoStack.clear()
+        hasRecordedOutcomeForCurrentGame = false
+
+        _uiState.value = ClassicGameUiState(
+            difficulty = initialDifficulty,
+            status = GameStatus.LOADING,
+            highlightPeersEnabled = currentPreferences.highlightPeersEnabled,
+            highlightSameNumbersEnabled = currentPreferences.highlightSameNumbersEnabled,
+            hapticFeedbackEnabled = currentPreferences.hapticFeedbackEnabled,
+        )
+
+        generationJob = viewModelScope.launch {
+            gameplayPreferencesStore?.gameplayPreferences?.firstOrNull()?.let { prefs ->
+                applyPreferences(prefs)
+            }
+
+            val entity = sessionRepository?.loadActiveSession()
+            val restored = entity?.let { ClassicSessionSerializer.fromEntityOrNull(it) }
+
+            if (restored != null) {
+                undoStack.clear()
+                for (entry in restored.undoStack) {
+                    undoStack.addLast(
+                        ClassicUndoSnapshot(
+                            board = entry.board,
+                            notes = entry.notes,
+                        ),
+                    )
+                }
+
+                val derived = computeDerivedMetrics(
+                    initialBoard = restored.initialBoard,
+                    board = restored.board,
+                    solution = restored.solution,
+                )
+
+                _uiState.value = ClassicGameUiState(
+                    difficulty = restored.difficulty,
+                    status = GameStatus.PLAYING,
+                    initialBoard = restored.initialBoard,
+                    board = restored.board,
+                    solution = restored.solution,
+                    notes = restored.notes,
+                    inputMode = defaultInputMode,
+                    mistakes = restored.mistakes,
+                    elapsedSeconds = restored.elapsedSeconds,
+                    canUndo = undoStack.isNotEmpty(),
+                    wrongCellIndices = derived.wrongCellIndices,
+                    conflictingCellIndices = derived.conflictingCellIndices,
+                    remainingDigitCounts = derived.remainingDigitCounts,
+                    progressPercent = derived.progressPercent,
+                    highlightPeersEnabled = currentPreferences.highlightPeersEnabled,
+                    highlightSameNumbersEnabled = currentPreferences.highlightSameNumbersEnabled,
+                    hapticFeedbackEnabled = currentPreferences.hapticFeedbackEnabled,
+                )
+                persistCurrentSessionIfActive()
+                startTimer()
+            } else {
+                if (entity != null) {
+                    sessionRepository.deleteActiveSession()
+                }
+                loadGeneratedPuzzle(initialDifficulty)
+            }
+        }
+    }
+
+    private suspend fun loadGeneratedPuzzle(difficulty: Difficulty) {
+        gameplayPreferencesStore?.gameplayPreferences?.firstOrNull()?.let { prefs ->
+            applyPreferences(prefs)
+        }
+
+        val generated = withContext(computeDispatcher) {
+            puzzleProvider(difficulty)
+        }
+        val initialBoard = generated.puzzle
+        val solution = generated.solution
+        val derived = computeDerivedMetrics(
+            initialBoard = initialBoard,
+            board = initialBoard,
+            solution = solution,
+        )
+
+        _uiState.value = ClassicGameUiState(
+            difficulty = difficulty,
+            status = GameStatus.PLAYING,
+            initialBoard = initialBoard,
+            board = initialBoard,
+            solution = solution,
+            notes = ClassicGameUiState.EMPTY_NOTES,
+            inputMode = defaultInputMode,
+            wrongCellIndices = derived.wrongCellIndices,
+            conflictingCellIndices = derived.conflictingCellIndices,
+            remainingDigitCounts = derived.remainingDigitCounts,
+            progressPercent = derived.progressPercent,
+            highlightPeersEnabled = currentPreferences.highlightPeersEnabled,
+            highlightSameNumbersEnabled = currentPreferences.highlightSameNumbersEnabled,
+            hapticFeedbackEnabled = currentPreferences.hapticFeedbackEnabled,
+        )
+        persistCurrentSessionIfActive()
+        startTimer()
     }
 
     fun restartGame() {
@@ -107,6 +244,7 @@ class ClassicGameViewModel internal constructor(
         cancelHintComputation()
         stopTimer()
         undoStack.clear()
+        hasRecordedOutcomeForCurrentGame = false
 
         val derived = computeDerivedMetrics(
             initialBoard = state.initialBoard,
@@ -119,6 +257,7 @@ class ClassicGameViewModel internal constructor(
             board = state.initialBoard,
             notes = ClassicGameUiState.EMPTY_NOTES,
             selectedCellIndex = null,
+            inputMode = defaultInputMode,
             lockedDigit = null,
             isPencilMode = false,
             mistakes = 0,
@@ -132,6 +271,7 @@ class ClassicGameViewModel internal constructor(
             remainingDigitCounts = derived.remainingDigitCounts,
             progressPercent = derived.progressPercent,
         )
+        persistCurrentSessionIfActive()
         startTimer()
     }
 
@@ -147,6 +287,7 @@ class ClassicGameViewModel internal constructor(
                 bannerMessage = null,
             )
         }
+        persistCurrentSessionIfActive()
     }
 
     fun resumeGame() {
@@ -309,6 +450,7 @@ class ClassicGameViewModel internal constructor(
             remainingDigitCounts = derived.remainingDigitCounts,
             progressPercent = derived.progressPercent,
         )
+        persistCurrentSessionIfActive()
     }
 
     fun onErasePressed() {
@@ -357,6 +499,7 @@ class ClassicGameViewModel internal constructor(
             remainingDigitCounts = derived.remainingDigitCounts,
             progressPercent = derived.progressPercent,
         )
+        persistCurrentSessionIfActive()
     }
 
     fun onFastPencilPressed() {
@@ -388,6 +531,7 @@ class ClassicGameViewModel internal constructor(
             isComputingHint = false,
             bannerMessage = null,
         )
+        persistCurrentSessionIfActive()
     }
 
     fun onRequestSmartHint() {
@@ -513,6 +657,7 @@ class ClassicGameViewModel internal constructor(
                     isComputingHint = false,
                     bannerMessage = "Applied ${hint.technique.displayName}",
                 )
+                persistCurrentSessionIfActive()
             }
         }
     }
@@ -530,10 +675,70 @@ class ClassicGameViewModel internal constructor(
     }
 
     override fun onCleared() {
+        persistCurrentSessionIfActive()
         generationJob?.cancel()
         cancelHintComputation()
         stopTimer()
         super.onCleared()
+    }
+
+    private fun applyPreferences(prefs: GameplayPreferences) {
+        currentPreferences = prefs
+        autoCleanNotesEnabled = prefs.autoCleanNotesEnabled
+        defaultInputMode = prefs.defaultInputMode
+        _uiState.update { current ->
+            current.copy(
+                highlightPeersEnabled = prefs.highlightPeersEnabled,
+                highlightSameNumbersEnabled = prefs.highlightSameNumbersEnabled,
+                hapticFeedbackEnabled = prefs.hapticFeedbackEnabled,
+            )
+        }
+    }
+
+    private fun persistCurrentSessionIfActive() {
+        val repository = sessionRepository ?: return
+        val state = _uiState.value
+        if (state.status != GameStatus.PLAYING && state.status != GameStatus.PAUSED) return
+        if (state.initialBoard == SudokuGrid9x9.EMPTY || !state.solution.isSolved) return
+
+        val undoEntries = undoStack.map { snapshot ->
+            ClassicUndoEntry(
+                board = snapshot.board,
+                notes = snapshot.notes,
+            )
+        }
+        val entity = ClassicSessionSerializer.toEntity(
+            difficulty = state.difficulty,
+            initialBoard = state.initialBoard,
+            board = state.board,
+            solution = state.solution,
+            notes = state.notes,
+            undoStack = undoEntries,
+            elapsedSeconds = state.elapsedSeconds,
+            mistakes = state.mistakes,
+            updatedAtEpochMs = clockMillisProvider(),
+        )
+        repository.saveActiveSession(entity)
+    }
+
+    private fun recordTerminalOutcome(
+        completed: Boolean,
+        difficulty: Difficulty,
+        durationSeconds: Long,
+        mistakes: Int,
+    ) {
+        if (hasRecordedOutcomeForCurrentGame) return
+        hasRecordedOutcomeForCurrentGame = true
+        sessionRepository?.finalizeSession(
+            GameHistoryEntity(
+                mode = GameMode.CLASSIC_9X9.name,
+                difficulty = difficulty.name,
+                completed = completed,
+                durationSeconds = durationSeconds.coerceAtLeast(0L),
+                mistakes = mistakes.coerceAtLeast(0),
+                completedAtEpochMs = clockMillisProvider(),
+            ),
+        )
     }
 
     private fun applyDigitToCell(
@@ -569,6 +774,7 @@ class ClassicGameViewModel internal constructor(
                 isComputingHint = false,
                 bannerMessage = null,
             )
+            persistCurrentSessionIfActive()
             return
         }
 
@@ -605,7 +811,7 @@ class ClassicGameViewModel internal constructor(
 
         val updatedNotes = state.notes.toMutableList().apply {
             this[cellIndex] = 0
-            if (isCorrect) {
+            if (isCorrect && autoCleanNotesEnabled) {
                 val clearBit = ClassicGeometry.digitBit(digit).inv()
                 for (peer in ClassicGeometry.peersOf[cellIndex]) {
                     this[peer] = this[peer] and clearBit
@@ -649,6 +855,17 @@ class ClassicGameViewModel internal constructor(
                 remainingDigitCounts = derived.remainingDigitCounts,
                 progressPercent = derived.progressPercent,
             )
+
+            if (isVictory) {
+                recordTerminalOutcome(
+                    completed = true,
+                    difficulty = state.difficulty,
+                    durationSeconds = state.elapsedSeconds,
+                    mistakes = state.mistakes,
+                )
+            } else {
+                persistCurrentSessionIfActive()
+            }
         } else {
             val newMistakes = state.mistakes + 1
             val isGameOver = newMistakes >= state.maxMistakes
@@ -671,6 +888,17 @@ class ClassicGameViewModel internal constructor(
                 remainingDigitCounts = derived.remainingDigitCounts,
                 progressPercent = derived.progressPercent,
             )
+
+            if (isGameOver) {
+                recordTerminalOutcome(
+                    completed = false,
+                    difficulty = state.difficulty,
+                    durationSeconds = state.elapsedSeconds,
+                    mistakes = newMistakes,
+                )
+            } else {
+                persistCurrentSessionIfActive()
+            }
         }
     }
 
@@ -686,12 +914,19 @@ class ClassicGameViewModel internal constructor(
         timerJob = viewModelScope.launch {
             while (isActive) {
                 delay(TIMER_TICK_INTERVAL_MS)
+                var updatedSecondsToPersist = -1L
                 _uiState.update { current ->
                     if (current.status == GameStatus.PLAYING) {
-                        current.copy(elapsedSeconds = current.elapsedSeconds + 1L)
+                        val updatedSeconds = current.elapsedSeconds + 1L
+                        updatedSecondsToPersist = updatedSeconds
+                        current.copy(elapsedSeconds = updatedSeconds)
                     } else {
+                        updatedSecondsToPersist = -1L
                         current
                     }
+                }
+                if (updatedSecondsToPersist > 0L && updatedSecondsToPersist % PERIODIC_AUTO_SAVE_SECONDS == 0L) {
+                    persistCurrentSessionIfActive()
                 }
             }
         }
@@ -768,11 +1003,16 @@ class ClassicGameViewModel internal constructor(
     companion object {
         const val MAX_UNDO_STACK_SIZE: Int = 200
         private const val TIMER_TICK_INTERVAL_MS: Long = 1_000L
+        private const val PERIODIC_AUTO_SAVE_SECONDS: Long = 5L
 
         fun provideFactory(
             initialDifficulty: Difficulty,
             puzzleGenerator: ClassicPuzzleGenerator,
             smartHintEngine: ClassicSmartHintEngine,
+            continueSession: Boolean = false,
+            sessionRepository: GameSessionRepository? = null,
+            gameplayPreferencesStore: GameplayPreferencesStore? = null,
+            appBackgroundEvents: Flow<Unit> = emptyFlow(),
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -781,6 +1021,10 @@ class ClassicGameViewModel internal constructor(
                         initialDifficulty = initialDifficulty,
                         puzzleGenerator = puzzleGenerator,
                         smartHintEngine = smartHintEngine,
+                        continueSession = continueSession,
+                        sessionRepository = sessionRepository,
+                        gameplayPreferencesStore = gameplayPreferencesStore,
+                        appBackgroundEvents = appBackgroundEvents,
                     ) as T
                 }
                 throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
