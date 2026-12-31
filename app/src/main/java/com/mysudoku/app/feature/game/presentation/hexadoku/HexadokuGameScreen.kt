@@ -1,5 +1,8 @@
 package com.mysudoku.app.feature.game.presentation.hexadoku
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -62,11 +65,10 @@ import com.mysudoku.app.feature.game.domain.hexadoku.HexadokuUnitType
 import com.mysudoku.app.feature.game.domain.hexadoku.SudokuGrid16x16
 import com.mysudoku.app.feature.game.presentation.common.SpecialGameStatus
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeActionBar
+import com.mysudoku.app.feature.game.presentation.common.SpecialModeBannerHost
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeGameOverDialog
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeGameTopBar
-import com.mysudoku.app.feature.game.presentation.common.SpecialModeHintBanner
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeLiveTimer
-import com.mysudoku.app.feature.game.presentation.common.SpecialModeMessageBanner
 import com.mysudoku.app.feature.game.presentation.common.SpecialModePausedBoardOverlay
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeRestartConfirmDialog
 import com.mysudoku.app.feature.game.presentation.common.SpecialModeStatusBar
@@ -234,12 +236,17 @@ fun HexadokuGameScreen(
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        if (isPaused) {
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = uiState.status == SpecialGameStatus.PAUSED,
+                            enter = fadeIn(animationSpec = tween(160)),
+                            exit = fadeOut(animationSpec = tween(130)),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(boardShape),
+                        ) {
                             SpecialModePausedBoardOverlay(
                                 onResume = onResume,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .clip(boardShape),
+                                modifier = Modifier.fillMaxSize(),
                             )
                         }
                     }
@@ -264,25 +271,14 @@ fun HexadokuGameScreen(
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
 
-                val hintDisplay = uiState.activeHintDisplay
-                when {
-                    hintDisplay != null -> {
-                        SpecialModeHintBanner(
-                            hint = hintDisplay,
-                            onApplyHint = onApplyActiveHint,
-                            onDismiss = onDismissHint,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                    }
-
-                    !uiState.bannerMessage.isNullOrBlank() -> {
-                        SpecialModeMessageBanner(
-                            message = uiState.bannerMessage,
-                            onDismiss = onDismissBannerMessage,
-                            modifier = Modifier.padding(horizontal = 4.dp),
-                        )
-                    }
-                }
+                SpecialModeBannerHost(
+                    activeHint = uiState.activeHintDisplay,
+                    bannerMessage = uiState.bannerMessage,
+                    onApplyHint = onApplyActiveHint,
+                    onDismissHint = onDismissHint,
+                    onDismissMessage = onDismissBannerMessage,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
 
                 SpecialModeActionBar(
                     inputMode = uiState.inputMode,

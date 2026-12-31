@@ -1,5 +1,11 @@
 package com.mysudoku.app.feature.game.presentation.common
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,8 +54,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +67,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -540,6 +551,61 @@ fun SpecialModeMessageBanner(
     }
 }
 
+private sealed interface SpecialBannerContent {
+    data class Hint(val display: SpecialHintDisplay) : SpecialBannerContent
+    data class Message(val text: String) : SpecialBannerContent
+}
+
+@Composable
+fun SpecialModeBannerHost(
+    activeHint: SpecialHintDisplay?,
+    bannerMessage: String?,
+    onApplyHint: () -> Unit,
+    onDismissHint: () -> Unit,
+    onDismissMessage: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentContent: SpecialBannerContent? = when {
+        activeHint != null -> SpecialBannerContent.Hint(activeHint)
+        !bannerMessage.isNullOrBlank() -> SpecialBannerContent.Message(bannerMessage)
+        else -> null
+    }
+    var lastNonNullContent by remember { mutableStateOf(currentContent) }
+    SideEffect {
+        if (currentContent != null) {
+            lastNonNullContent = currentContent
+        }
+    }
+
+    val contentToRender = currentContent ?: lastNonNullContent
+
+    AnimatedVisibility(
+        visible = currentContent != null,
+        enter = fadeIn(animationSpec = tween(180)) + expandVertically(animationSpec = tween(180)),
+        exit = fadeOut(animationSpec = tween(140)) + shrinkVertically(animationSpec = tween(140)),
+        modifier = modifier,
+    ) {
+        when (contentToRender) {
+            is SpecialBannerContent.Hint -> {
+                SpecialModeHintBanner(
+                    hint = contentToRender.display,
+                    onApplyHint = onApplyHint,
+                    onDismiss = onDismissHint,
+                )
+            }
+
+            is SpecialBannerContent.Message -> {
+                SpecialModeMessageBanner(
+                    message = contentToRender.text,
+                    onDismiss = onDismissMessage,
+                )
+            }
+
+            null -> Unit
+        }
+    }
+}
+
 @Composable
 fun SpecialModePausedBoardOverlay(
     onResume: () -> Unit,
@@ -571,6 +637,14 @@ fun SpecialModePausedBoardOverlay(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = colorScheme.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "Board is hidden while the timer is paused.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(16.dp))
             Button(
