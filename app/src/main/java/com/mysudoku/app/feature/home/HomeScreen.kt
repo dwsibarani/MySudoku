@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
@@ -45,6 +46,7 @@ import com.mysudoku.app.core.model.Difficulty
 import com.mysudoku.app.core.model.GameMode
 import com.mysudoku.app.core.model.ThemeMode
 import com.mysudoku.app.core.ui.theme.SudokuTheme
+import com.mysudoku.app.feature.help.HowToPlayBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +60,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     var showNewGameSheet by rememberSaveable { mutableStateOf(false) }
+    var showHowToPlaySheet by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -68,9 +71,17 @@ fun HomeScreen(
                     Text(
                         text = "Sudoku",
                         style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 actions = {
+                    IconButton(onClick = { showHowToPlaySheet = true }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                            contentDescription = "How to Play",
+                        )
+                    }
                     IconButton(onClick = onCycleThemeMode) {
                         Icon(
                             imageVector = Icons.Outlined.Palette,
@@ -212,6 +223,12 @@ fun HomeScreen(
                 onStartNewGame(mode, difficulty)
             },
             onDismiss = { showNewGameSheet = false },
+        )
+    }
+
+    if (showHowToPlaySheet) {
+        HowToPlayBottomSheet(
+            onDismiss = { showHowToPlaySheet = false },
         )
     }
 }
