@@ -25,6 +25,7 @@ A 100% offline, ad-free, privacy-first Android Sudoku app (`com.mysudoku.app`) b
 - **Privacy Pause & Process-Death Safe Persistence:** Solid anti-peek Pause curtain, automatic pause on backgrounding via `MainActivity.onStop()`, and real-time **Room FIFO auto-save** powering instant **Continue** from Home.
 - **Local Statistics & Win Streaks:** Filterable by game mode and Classic difficulty, tracking games played, wins, win rate, best/average time, current streak, and best streak, plus a confirmed reset action.
 - **Themes & Built-in Guide:** **Light**, **Dark**, and pure **`#000000` AMOLED** themes with edge-to-edge transparent system bars and an offline **How to Play** sheet.
+- **Custom Adaptive Icon & Theme-Aware Splash Screen:** Minimalist 3×3 vector Sudoku launcher icon with Android 13/14 monochrome themed-icon support and a zero-dependency splash screen synced across **Light** (`#F8F9FC`), **Dark** (`#12151B`), and **AMOLED** (`#000000`) modes for both API 30 and native API 31+.
 
 ---
 
@@ -73,7 +74,7 @@ app/src/main/java/com/mysudoku/app/
 
 ## Testing & Verification
 
-The project includes **118 unit tests** (`JUnit 4` + `kotlinx-coroutines-test`) covering:
+The project includes **117 unit tests** across 16 test suites (`JUnit 4` + `kotlinx-coroutines-test`) covering:
 - **Classic 9×9:** Grid geometry, bitmask solver, human-logic solver, Smart Hint engine, difficulty-graded generator, session serializer, ViewModel flows, and Room persistence/restore.
 - **Fast 6×6 & 16×16 Hexadoku:** Solvers, anti-ANR generators, Smart Hint engines, session serializers, and ViewModel interactions.
 - **App Features:** `HomeViewModel`, `StatisticsCalculator` & `StatisticsViewModel` (including streaks and filters), and `ThemeMode` persistence logic.

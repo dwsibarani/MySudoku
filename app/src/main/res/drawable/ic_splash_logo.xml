@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+
+    <!-- Rounded-square Sudoku badge (132x132dp centered at 78..210, r=26dp; safely inside 192dp circle) -->
+    <path android:pathData="M104,78 L184,78 A26,26 0 0,1 210,104 L210,184 A26,26 0 0,1 184,210 L104,210 A26,26 0 0,1 78,184 L78,104 A26,26 0 0,1 104,78 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="210"
+                android:endY="210"
+                android:startX="78"
+                android:startY="78"
+                android:type="linear">
+                <item
+                    android:color="#FF1F5FA8"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF0F4785"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle elevation shadow behind white 3x3 card -->
+    <path
+        android:fillColor="#26091B33"
+        android:pathData="M116,104.5 L172,104.5 A14,14 0 0,1 186,118.5 L186,174.5 A14,14 0 0,1 172,188.5 L116,188.5 A14,14 0 0,1 102,174.5 L102,118.5 A14,14 0 0,1 116,104.5 Z" />
+
+    <!-- Main 3x3 Sudoku card (84x84dp centered at 102..186, r=14dp) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M116,102 L172,102 A14,14 0 0,1 186,116 L186,172 A14,14 0 0,1 172,186 L116,186 A14,14 0 0,1 102,172 L102,116 A14,14 0 0,1 116,102 Z" />
+
+    <!-- Active center cell highlight (LightPrimaryContainer) -->
+    <path
+        android:fillColor="#FFD6E4FF"
+        android:pathData="M130,130 L158,130 L158,158 L130,158 Z" />
+
+    <!-- 3x3 internal grid lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M130,102 L130,186 M158,102 L158,186 M102,130 L186,130 M102,158 L186,158"
+        android:strokeColor="#FFB8C7DD"
+        android:strokeWidth="2.1" />
+
+    <!-- Digit 9 (top-left cell [102..130, 102..130], LightOnSurface) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M120.2,112.85 A4.2,4.2 0 1,0 111.8,112.85 A4.2,4.2 0 1,0 120.2,112.85 L120.2,117.75 C120.2,121.43 117.58,123.35 113.2,123.35"
+        android:strokeColor="#FF12151C"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.85" />
+
+    <!-- Digit 5 (center cell [130..158, 130..158], LightPrimary) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M148.03,136.65 L140.33,136.65 L139.98,143.3 C141.2,142.08 142.78,141.73 144.53,141.73 C147.15,141.73 148.73,143.65 148.73,146.45 C148.73,149.43 146.63,151.35 143.65,151.35 C141.73,151.35 140.33,150.65 139.45,149.6"
+        android:strokeColor="#FF1F5FA8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.85" />
+
+    <!-- Digit 3 (bottom-right cell [158..186, 158..186], LightOnSurface) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M167.98,166.4 C169.03,165.18 170.43,164.65 172.18,164.65 C174.8,164.65 176.38,166.05 176.38,168.15 C176.38,170.25 174.63,171.65 171.3,171.65 C174.98,171.65 176.73,173.23 176.73,175.5 C176.73,177.95 174.8,179.35 171.83,179.35 C169.9,179.35 168.5,178.65 167.63,177.6"
+        android:strokeColor="#FF12151C"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.85" />
+</vector>
