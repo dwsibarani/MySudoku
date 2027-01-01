@@ -1,6 +1,8 @@
 package com.mysudoku.app.core.preferences
 
+import android.app.UiModeManager
 import android.content.Context
+import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -21,6 +23,43 @@ interface ThemePreferences {
     suspend fun setThemeMode(mode: ThemeMode)
 }
 
+object ThemeSplashCache {
+    private const val PREFS_NAME = "sudoku_splash_theme_cache"
+    private const val KEY_THEME_MODE = "theme_mode"
+
+    fun readCachedThemeMode(context: Context): ThemeMode = runCatching {
+        val prefs = context.applicationContext.getSharedPreferences(
+            PREFS_NAME,
+            Context.MODE_PRIVATE,
+        )
+        ThemeMode.fromNameOrDefault(
+            value = prefs.getString(KEY_THEME_MODE, null),
+            default = ThemeMode.LIGHT,
+        )
+    }.getOrDefault(ThemeMode.LIGHT)
+
+    fun syncThemeMode(context: Context, mode: ThemeMode) {
+        val appContext = context.applicationContext
+        runCatching {
+            val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (prefs.getString(KEY_THEME_MODE, null) != mode.name) {
+                prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                val uiModeManager = appContext.getSystemService(UiModeManager::class.java)
+                val targetNightMode = when (mode) {
+                    ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                    ThemeMode.DARK,
+                    ThemeMode.AMOLED -> UiModeManager.MODE_NIGHT_YES
+                }
+                uiModeManager?.setApplicationNightMode(targetNightMode)
+            }
+        }
+    }
+}
+
 typealias DataStoreThemePreferences = DataStoreAppPreferences
 
 private val Context.sudokuPreferencesDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -29,9 +68,13 @@ private val Context.sudokuPreferencesDataStore: DataStore<Preferences> by prefer
 
 class DataStoreAppPreferences(
     private val dataStore: DataStore<Preferences>,
+    private val appContext: Context? = null,
 ) : ThemePreferences, GameplayPreferencesStore {
 
-    constructor(context: Context) : this(context.applicationContext.sudokuPreferencesDataStore)
+    constructor(context: Context) : this(
+        dataStore = context.applicationContext.sudokuPreferencesDataStore,
+        appContext = context.applicationContext,
+    )
 
     private val themeModeKey = stringPreferencesKey("theme_mode")
     private val hapticFeedbackEnabledKey = booleanPreferencesKey("haptic_feedback_enabled")
@@ -77,6 +120,7 @@ class DataStoreAppPreferences(
         dataStore.edit { preferences ->
             preferences[themeModeKey] = mode.name
         }
+        appContext?.let { ThemeSplashCache.syncThemeMode(it, mode) }
     }
 
     override suspend fun setHapticFeedbackEnabled(enabled: Boolean) {
